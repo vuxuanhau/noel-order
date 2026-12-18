@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Mini Game Giáng Sinh</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%;background:#10151c;color:#fff;font-family:system-ui,-apple-system,sans-serif}
+    #wrap{height:100%;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center}
+    .card{background:#1d2530;border:4px solid #d9a441;border-radius:14px;padding:30px 24px;max-width:460px;width:100%;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+    h2{color:#ffd978;font-size:24px;margin-bottom:10px}
+    p{color:#c9d4e0;line-height:1.5;margin-bottom:18px;font-size:15px}
+    button,a.btn{display:inline-block;padding:12px 20px;border-radius:10px;border:0;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none;background:linear-gradient(#f0b640,#c98a22);color:#141920}
+    a.btn.alt{background:#353f4d;color:#fff;border:2px solid #66727f;margin-left:8px}
+    iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:none;background:#10151c}
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <div class="card">
+      <h2 id="title">Đang mở món quà...</h2>
+      <p id="msg">Vui lòng chờ một xíu nhé.</p>
+      <div id="actions" style="display:none">
+        <button id="retryBtn" type="button">Kiểm tra lại</button>
+        <a class="btn alt" href="/">Về trang chủ</a>
+      </div>
+    </div>
+  </div>
+  <iframe id="frame" allow="fullscreen"></iframe>
+
+  <script>
+    const titleEl = document.getElementById("title");
+    const msgEl = document.getElementById("msg");
+    const actionsEl = document.getElementById("actions");
+    const wrapEl = document.getElementById("wrap");
+    const frameEl = document.getElementById("frame");
+
+    function showError(title, message, showRetry) {
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      actionsEl.style.display = "block";
+      document.getElementById("retryBtn").style.display = showRetry ? "inline-block" : "none";
+    }
+
+    function getSlug() {
+      const qs = new URLSearchParams(location.search).get("slug");
+      if (qs) return qs.trim();
+      const match = location.pathname.match(/^\/play\/([^/]+)\/?$/);
+      return match ? decodeURIComponent(match[1]) : "";
+    }
+
+    async function loadGame() {
+      actionsEl.style.display = "none";
+      const slug = getSlug();
+      if (!slug) {
+        showError("Thiếu mã game", "Đường dẫn này chưa có mã đơn hàng.", false);
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/orders?slug=${encodeURIComponent(slug)}`, { cache: "no-store" });
+        const order = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          showError("Không tìm thấy game", order.error || "Link này không tồn tại hoặc đã bị xóa.", false);
+          return;
+        }
+
+        if (order.status !== "ready") {
+          showError(
+            "Đơn đang chờ xác nhận",
+            "Hệ thống chưa nhận được thanh toán cho đơn này. Nếu bạn vừa chuyển khoản, hãy chờ vài giây rồi bấm kiểm tra lại nhé.",
+            true
+          );
+          return;
+        }
+
+        const folder = order.variant === "nu-tang-nam" ? "game-nu-tang-nam" : "game-nam-tang-nu";
+        const htmlRes = await fetch(`/${folder}/index.html`, { cache: "no-store" });
+        if (!htmlRes.ok) {
+          showError("Lỗi tải khuôn game", "Không mở được giao diện game. Vui lòng thử lại sau.", true);
+          return;
+        }
+
+        let html = await htmlRes.text();
+        const answers = order.answers && typeof order.answers === "object" ? order.answers : {};
+        const safeJson = JSON.stringify(answers)
+          .replace(/</g, "\\u003c")
+          .replace(/>/g, "\\u003e")
+          .replace(/\u2028/g, "\\u2028")
+          .replace(/\u2029/g, "\\u2029");
+
+        const baseHref = `${location.origin}/${folder}/`;
+        const inject =
+          `<base href="${baseHref}">` +
+          `<script>(function(){` +
+          `var c=${safeJson},_d;` +
+          `function m(b,o){` +
+          `if(!b||typeof b!=="object")return o;` +
+          `var r=Object.assign({},b);` +
+          `if(o.tenNam)r.tenNam=o.tenNam;` +
+          `if(o.tenNu)r.tenNu=o.tenNu;` +
+          `if(Array.isArray(o.man1)&&o.man1.length){` +
+          `r.man1=Array.isArray(b.man1)?b.man1.map(function(x,i){return(o.man1[i]&&o.man1[i].hoi)?o.man1[i]:x}):o.man1;` +
+          `}` +
+          `if(o.man3&&o.man3.hoi){` +
+          `r.man3=o.man3;` +
+          `if(Array.isArray(b.man3Cua)&&b.man3Cua.length){r.man3Cua=b.man3Cua.slice();r.man3Cua[0]=o.man3;}` +
+          `}` +
+          `if(Array.isArray(o.man3Cua)&&o.man3Cua.length){` +
+          `r.man3Cua=Array.isArray(b.man3Cua)?b.man3Cua.map(function(x,i){return(o.man3Cua[i]&&o.man3Cua[i].hoi)?o.man3Cua[i]:x}):o.man3Cua;` +
+          `}` +
+          `if(Array.isArray(o.thu)&&o.thu.length)r.thu=o.thu;` +
+          `if(o.quaThat)r.quaThat=o.quaThat;` +
+          `if(o.photoUrl){r.photoUrl=o.photoUrl;r.anhGhep=o.photoUrl;}` +
+          `return r;}` +
+          `Object.defineProperty(window,"GAME_DATA",{configurable:true,enumerable:true,get:function(){return _d},set:function(v){_d=m(v,c)}});` +
+          `})();<\/script>`;
+
+        if (/<head[^>]*>/i.test(html)) {
+          html = html.replace(/<head[^>]*>/i, (tag) => tag + inject);
+        } else {
+          html = inject + html;
+        }
+
+        const recipient = order.variant === "nu-tang-nam" ? answers.tenNam : answers.tenNu;
+        if (recipient) document.title = `Quà Giáng Sinh cho ${recipient}`;
+
+        frameEl.srcdoc = html;
+        frameEl.style.display = "block";
+        wrapEl.style.display = "none";
+      } catch (err) {
+        showError("Lỗi kết nối", "Không kết nối được tới máy chủ. Vui lòng thử lại.", true);
+      }
+    }
+
+    document.getElementById("retryBtn").addEventListener("click", loadGame);
+    loadGame();
+  </script>
+</body>
+</html>

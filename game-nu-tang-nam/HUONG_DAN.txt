@@ -1,0 +1,16 @@
+ 
+CHẠY: giải nén rồi mở index.html. Để index.html, sprites.js và thư mục images/ cạnh nhau.
+Thử riêng một màn: thêm #1 ... #8 vào cuối địa chỉ.
+SỬA NỘI DUNG: mở index.html, phần "CẤU HÌNH NỘI DUNG" ở đầu đoạn script.
+ui/ là khung, nút, bảng tên cắt từ tranh gốc (đã xóa chữ). Giữ thư mục này cạnh index.html.
+ẢNH: ưu tiên 8 link Supabase trong bgImages; không tải được thì dùng images/.
+sprites.js chứa đèn, ngôi sao, nhân vật... cắt từ đúng 8 tranh gốc. Nếu đổi tranh thì các mảnh này sẽ lệch.
+
+LỜI DẪN: sửa trong index.html, mục "loiDan" (mo = mở đầu game, 1..8 = trước từng màn).
+Dùng {ten} cho tên người chơi, đổi ở "nguoiChoi". Nhấn vào hộp thoại để chữ hiện nhanh, nhấn "Tiếp tục" để vào màn.
+
+NHẠC: tự tạo bằng code (Silent Night, We Wish You a Merry Christmas, Jingle Bells), lặp suốt game, mặc định bật.
+Trình duyệt chỉ phát nhạc sau lần chạm đầu tiên nên nhạc bắt đầu khi bấm "Bắt đầu". Nút loa ở góc phải trên để tắt/bật.
+Lời khen khi qua màn: mục "khen" trong index.html.
+
+ÂM THANH ĐÁP ÁN: đúng = chuông vui, sai = tiếng "bụp" trầm, chọn nguyên liệu (màn 5) = tiếng tích. Tắt cùng nút loa.

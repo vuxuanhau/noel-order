@@ -1,0 +1,23 @@
+ 
+CHẠY: giải nén rồi mở index.html. Để index.html, sprites.js và thư mục images/ cạnh nhau.
+Thử riêng một màn: thêm #1 ... #8 vào cuối địa chỉ.
+SỬA NỘI DUNG: mở index.html, phần "CẤU HÌNH NỘI DUNG" ở đầu đoạn script.
+ui/ là khung, nút, bảng tên cắt từ tranh gốc (đã xóa chữ). Giữ thư mục này cạnh index.html.
+ẢNH: ưu tiên 8 link Supabase trong bgImages; không tải được thì dùng images/.
+sprites.js chứa đèn, ngôi sao, nhân vật... cắt từ đúng 8 tranh gốc. Nếu đổi tranh thì các mảnh này sẽ lệch.
+
+LỜI DẪN: sửa trong index.html, mục "loiDan" (mo = mở đầu game, 1..8 = trước từng màn).
+Dùng {ten} cho tên người chơi, đổi ở "nguoiChoi". Nhấn vào hộp thoại để chữ hiện nhanh, nhấn "Tiếp tục" để vào màn.
+
+NHẠC: tự tạo bằng code (Silent Night, We Wish You a Merry Christmas, Jingle Bells), lặp suốt game, mặc định bật.
+Trình duyệt chỉ phát nhạc sau lần chạm đầu tiên nên nhạc bắt đầu khi bấm "Bắt đầu". Nút loa ở góc phải trên để tắt/bật.
+Lời khen khi qua màn: mục "khen" trong index.html.
+
+ÂM THANH ĐÁP ÁN: đúng = chuông vui, sai = tiếng "bụp" trầm, chọn nguyên liệu (màn 5) = tiếng tích. Tắt cùng nút loa.
+
+BẢN "NAM TẶNG NỮ": bạn nam (Anh) là người hỏi, bạn nữ (Em) là người chơi. Chân dung trong khung câu hỏi là bạn nam (ui/r1..r6.jpg).
+Khi viết câu hỏi mới, hãy viết theo lời của Anh hỏi Em (ví dụ "Anh hay gọi em là gì?", "Đố em biết anh thích ăn gì?").
+
+BẢN V11: màn 3 giờ Em (người chơi) đi tìm Anh đứng đợi ở cổng xanh. Màn 5 giữ tranh gốc (Anh khuấy thuốc, Em đứng dỗi): Anh hỏi, Em chọn nguyên liệu để dỗ mình.
+
+BẢN V12: toàn bộ câu hỏi viết theo giọng Anh hỏi, Em đoán về Anh và về hai đứa (ví dụ "Anh thích quà gì nhất?"). Sửa câu hỏi trong index.html, mục man1, man3Cua, man4, man5, man7.

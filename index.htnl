@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mini Game Giáng Sinh — Tạo Quà Kỷ Niệm</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0e141c;--panel:#1c2430;--panel2:#232d3b;--gold:#e6b24c;--gold2:#c68621;
+      --text:#f5f7fa;--muted:#b9c4d2;--red:#d64c4c;--green:#43c485;--line:#38465a;
+    }
+    body{
+      background:radial-gradient(circle at 50% 0%,#1f3045 0%,var(--bg) 58%);
+      color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+      min-height:100vh;padding:20px 14px 48px;line-height:1.45;
+    }
+    .snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+    .snow span{
+      position:absolute;top:-12px;width:6px;height:6px;background:rgba(255,255,255,.55);
+      animation:fall linear infinite;
+    }
+    @keyframes fall{to{transform:translateY(105vh) translateX(24px)}}
+    .wrap{position:relative;z-index:1;max-width:860px;margin:0 auto}
+    header{text-align:center;margin-bottom:22px}
+    .badge-top{
+      display:inline-block;background:#263447;border:2px solid var(--gold);color:#ffe08e;
+      font-size:12px;font-weight:700;padding:4px 12px;margin-bottom:10px;letter-spacing:.4px;
+    }
+    h1{color:#ffe08e;font-size:clamp(24px,5vw,34px);line-height:1.2;margin-bottom:8px;text-shadow:0 3px 0 #090d12}
+    .sub{color:var(--muted);font-size:15px;max-width:560px;margin:0 auto}
+    .screen{display:none}
+    .screen.active{display:block}
+    .panel{
+      background:var(--panel);border:3px solid var(--gold);border-radius:10px;
+      padding:22px 18px;box-shadow:0 12px 28px rgba(0,0,0,.45),inset 0 0 0 2px #0f141b;
+    }
+    .grid-pkg{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:14px}
+    .pkg{
+      background:var(--panel2);border:2px solid var(--line);border-radius:10px;padding:18px 16px;
+      display:flex;flex-direction:column;gap:10px;position:relative;
+    }
+    .pkg.hot{border-color:var(--gold);box-shadow:0 0 0 2px rgba(230,178,76,.22)}
+    .tag{
+      position:absolute;top:-11px;right:12px;background:var(--red);color:#fff;
+      font-size:11px;font-weight:800;padding:3px 9px;border-radius:4px;border:1px solid #fff3;
+    }
+    .pkg h3{font-size:19px;color:#ffe08e}
+    .price{font-size:24px;font-weight:800;color:#fff}
+    .price small{font-size:13px;color:var(--muted);font-weight:600}
+    .pkg p{font-size:14px;color:var(--muted);flex:1}
+    .btn{
+      display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;
+      padding:12px 14px;border-radius:8px;border:0;font-weight:800;font-size:15px;
+      cursor:pointer;text-decoration:none;transition:transform .08s,filter .15s;
+      background:linear-gradient(#f5c156,var(--gold2));color:#17120a;
+      box-shadow:0 4px 0 #7a5110;
+    }
+    .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #7a5110}
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+    .btn.alt{background:#344154;color:#fff;box-shadow:0 4px 0 #1b2430;border:1px solid #52647d}
+    .btn.green{background:linear-gradient(#54d999,#2f9e68);color:#091d14;box-shadow:0 4px 0 #1c6140}
+    .btn.sm{width:auto;padding:8px 12px;font-size:13px}
+    .row-btns{display:flex;gap:8px;flex-wrap:wrap}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+    .pill{background:#293648;border:1px solid var(--gold);color:#ffe08e;font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px}
+    .section{
+      background:var(--panel2);border:2px solid var(--line);border-radius:10px;
+      padding:16px 14px;margin-bottom:14px;
+    }
+    .section h3{color:#ffe08e;font-size:16px;margin-bottom:6px}
+    .hint{color:var(--muted);font-size:13px;margin-bottom:12px}
+    .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+    label{display:block;font-size:13px;font-weight:700;color:#dce4ee;margin-bottom:4px}
+    input[type="text"],textarea,select{
+      width:100%;background:#121821;border:2px solid #3c4b60;border-radius:7px;
+      color:#fff;padding:10px 11px;font-size:14px;font-family:inherit;outline:none;
+    }
+    input[type="text"]:focus,textarea:focus,select:focus{border-color:var(--gold)}
+    textarea{min-height:110px;resize:vertical}
+    .radio-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-bottom:12px}
+    .radio-card{
+      display:flex;align-items:center;gap:8px;background:#151d27;border:2px solid #3c4b60;
+      border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px;font-weight:700;
+    }
+    .radio-card.selected{border-color:var(--gold);background:#26303d;color:#ffe08e}
+    .radio-card input{accent-color:var(--gold)}
+    .q-item{
+      background:#151c26;border:1px solid #405067;border-radius:8px;padding:12px;margin-bottom:10px;
+    }
+    .q-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+    .q-head strong{font-size:14px;color:#ffd978}
+    .rm-btn{background:#472529;color:#ffb4b4;border:1px solid #8c3b44;border-radius:6px;padding:4px 9px;font-size:12px;cursor:pointer}
+    .photo-box{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+    .preview{width:112px;height:112px;object-fit:cover;border-radius:8px;border:2px solid var(--gold);display:none;background:#111}
+    .err{
+      background:#462226;border:1px solid #d64c4c;color:#ffd6d6;border-radius:8px;
+      padding:10px 12px;font-size:14px;margin-bottom:12px;display:none;
+    }
+    .co-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;align-items:start;margin-top:12px}
+    .qr-card{background:#fff;border-radius:10px;padding:12px;text-align:center}
+    .qr-card img{width:100%;max-width:250px;height:auto;display:block;margin:0 auto;border-radius:6px}
+    .info-row{
+      display:flex;justify-content:space-between;align-items:center;gap:8px;
+      background:#131922;border:1px solid #354459;border-radius:8px;padding:9px 11px;margin-bottom:8px;
+    }
+    .info-row small{display:block;color:var(--muted);font-size:12px}
+    .info-row strong{font-size:14px;word-break:break-all}
+    .status-wait{
+      background:#382e18;border:1px solid var(--gold);color:#ffe08e;border-radius:8px;
+      padding:10px 12px;font-size:14px;font-weight:700;text-align:center;margin-bottom:12px;
+    }
+    .ready-box{
+      background:#163126;border:2px solid var(--green);border-radius:10px;
+      padding:22px 16px;text-align:center;display:none;margin-top:10px;
+    }
+    .ready-box h3{color:#7af0b3;font-size:21px;margin-bottom:8px}
+    .link-box{
+      background:#0e151d;border:1px dashed var(--green);border-radius:8px;
+      padding:12px;font-family:monospace;font-size:14px;color:#fff;word-break:break-all;margin:12px 0;
+    }
+    .note{font-size:12px;color:var(--muted);margin-top:8px;text-align:center}
+  </style>
+</head>
+<body>
+  <div class="snow" id="snow"></div>
+  <div class="wrap">
+    <header>
+      <div class="badge-top">MINI GAME GIÁNG SINH • TỰ ĐỘNG 24/7</div>
+      <h1>Giáng Sinh Ấm Áp: Hành Trình Kỷ Niệm</h1>
+      <p class="sub">Tạo mini game Giáng Sinh mang tên, câu hỏi kỷ niệm, ảnh đôi và thư tay của riêng hai bạn — nhận link chơi riêng ngay sau khi quét QR.</p>
+    </header>
+
+    <!-- MÀN 1: CHỌN GÓI -->
+    <section id="s1" class="screen active">
+      <div class="panel">
+        <div class="grid-pkg">
+          <div class="pkg">
+            <h3>Chơi thử miễn phí</h3>
+            <div class="price">0đ <small>• Demo ngay</small></div>
+            <p>Vào chơi thử bản mẫu để xem giao diện pixel, hiệu ứng và cách chơi trước khi đặt.</p>
+            <a class="btn alt" href="./game-nam-tang-nu/index.html">▶ Demo Nam tặng Nữ</a>
+            <a class="btn alt" href="./game-nu-tang-nam/index.html">▶ Demo Nữ tặng Nam</a>
+          </div>
+
+          <div class="pkg">
+            <h3>Gói Kỷ Niệm (5 Màn)</h3>
+            <div class="price">20.000đ <small>• Link riêng</small></div>
+            <p>Cá nhân hóa tên cặp đôi, câu hỏi kỷ niệm, ảnh đôi, thư tay và lời bật mí quà thật.</p>
+            <button class="btn" type="button" data-pick="5_man">Chọn gói • 20.000đ</button>
+          </div>
+
+          <div class="pkg hot">
+            <span class="tag">PHỔ BIẾN NHẤT</span>
+            <h3>Gói Trọn Vẹn (8 Màn)</h3>
+            <div class="price">34.000đ <small>• Đủ 8 màn</small></div>
+            <p>Mở trọn bộ 8 màn chơi cá nhân hóa kèm câu hỏi mê cung, ghép ảnh pixel và hộp quà thư tay.</p>
+            <button class="btn" type="button" data-pick="8_man">Chọn gói • 34.000đ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MÀN 2: FORM HỒ SƠ CẶP ĐÔI -->
+    <section id="s2" class="screen">
+      <div class="panel">
+        <div class="topbar">
+          <button class="btn alt sm" type="button" id="backToS1">← Đổi gói</button>
+          <span class="pill" id="pkgBadge">Gói Trọn Vẹn (8 Màn) • 34.000đ</span>
+        </div>
+
+        <div id="formErr" class="err"></div>
+
+        <form id="orderForm" novalidate>
+          <!-- 1. Thông tin chung -->
+          <div class="section">
+            <h3>1. Thông tin cặp đôi</h3>
+            <p class="hint">Chọn chiều tặng để hệ thống lấy đúng khuôn game và nhân vật.</p>
+            <div class="radio-cards" id="variantCards">
+              <label class="radio-card selected">
+                <input type="radio" name="variant" value="nam-tang-nu" checked />
+                Nam tặng Nữ (Bạn nữ chơi)
+              </label>
+              <label class="radio-card">
+                <input type="radio" name="variant" value="nu-tang-nam" />
+                Nữ tặng Nam (Bạn nam chơi)
+              </label>
+            </div>
+            <div class="grid2">
+              <div>
+                <label for="tenNam">Tên bạn nam *</label>
+                <input id="tenNam" type="text" placeholder="VD: Minh / Anh" maxlength="30" required />
+              </div>
+              <div>
+                <label for="tenNu">Tên bạn nữ *</label>
+                <input id="tenNu" type="text" placeholder="VD: Lan / Em" maxlength="30" required />
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Câu hỏi Màn 1 -->
+          <div class="section">
+            <h3>2. Câu hỏi Màn 1 — Cây thông kỷ niệm</h3>
+            <p class="hint">Tối đa 5 câu. Ô nào để trống sẽ tự giữ câu hỏi mẫu để game không bao giờ bị lỗi.</p>
+            <div id="qList"></div>
+            <button type="button" class="btn alt sm" id="addQBtn">+ Thêm câu hỏi</button>
+          </div>
+
+          <!-- 3. Ảnh đôi -->
+          <div class="section">
+            <h3>3. Ảnh đôi kỷ niệm (Màn 2 &amp; Màn 6)</h3>
+            <p class="hint">Chọn 1 ảnh đôi rõ nét (tự nén nhẹ để tải nhanh). Không chọn sẽ dùng ảnh mẫu.</p>
+            <div class="photo-box">
+              <input id="photoInput" type="file" accept="image/*" />
+              <img id="photoPreview" class="preview" alt="Xem trước ảnh đôi" />
+              <button type="button" class="btn alt sm" id="clearPhoto" style="display:none">Xóa ảnh</button>
+            </div>
+            <p id="photoStatus" class="note" style="text-align:left"></p>
+          </div>
+
+          <!-- 4. Câu hỏi Màn 3 -->
+          <div class="section" id="secMan3">
+            <h3>4. Câu hỏi Màn 3 — Mê cung tuyết trắng</h3>
+            <p class="hint">Câu hỏi mở cổng cuối mê cung (khuyên điền cho gói 8 màn; để trống sẽ dùng câu mẫu).</p>
+            <div style="margin-bottom:8px">
+              <label for="m3Hoi">Câu hỏi</label>
+              <input id="m3Hoi" type="text" placeholder="VD: Mình hẹn hò được bao lâu rồi nhỉ?" />
+            </div>
+            <div class="grid2" style="margin-bottom:8px">
+              <input id="m3A" type="text" placeholder="Đáp án A" />
+              <input id="m3B" type="text" placeholder="Đáp án B" />
+              <input id="m3C" type="text" placeholder="Đáp án C" />
+              <input id="m3D" type="text" placeholder="Đáp án D" />
+            </div>
+            <div>
+              <label for="m3Dung">Đáp án đúng</label>
+              <select id="m3Dung">
+                <option value="0">A</option>
+                <option value="1">B</option>
+                <option value="2">C</option>
+                <option value="3">D</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 5. Thư tay & Quà thật -->
+          <div class="section">
+            <h3>5. Thư tay &amp; Quà thật (Màn 8)</h3>
+            <p class="hint">Mỗi lần nhấn Enter xuống dòng sẽ là 1 dòng trên lá thư tay.</p>
+            <div style="margin-bottom:10px">
+              <label for="thuInput">Nội dung thư tay</label>
+              <textarea id="thuInput" placeholder="Gửi người thương,&#10;Giáng sinh ấm áp nhé!&#10;Cảm ơn vì đã luôn bên nhau."></textarea>
+            </div>
+            <div>
+              <label for="quaThat">Bật mí quà thật bí mật</label>
+              <input id="quaThat" type="text" placeholder="VD: Tối 24/12 anh đón em đi ăn nhé! / Quà nằm dưới gối" />
+            </div>
+          </div>
+
+          <button type="submit" class="btn" id="submitBtn">Hoàn tất &amp; Tạo mã QR thanh toán →</button>
+          <p class="note">Sau khi quét QR thành công, hệ thống tự động mở khóa link game riêng cho bạn.</p>
+        </form>
+      </div>
+    </section>
+
+    <!-- MÀN 3: QR THANH TOÁN & NHẬN LINK -->
+    <section id="s3" class="screen">
+      <div class="panel">
+        <div class="topbar">
+          <span class="pill">Đơn hàng #<span id="coCode">-</span></span>
+          <span class="pill" id="coAmountBadge">-</span>
+        </div>
+
+        <div id="pendingBox">
+          <div class="status-wait" id="pollHint">⏳ Đang chờ thanh toán... Hệ thống tự kiểm tra mỗi 3 giây.</div>
+          <div class="co-grid">
+            <div class="qr-card">
+              <img id="qrImg" alt="Mã QR thanh toán VietQR" style="display:none" />
+              <p id="qrLoading" style="color:#333;font-size:13px;padding:18px 8px">Mở nút bên cạnh nếu mã QR chưa hiện.</p>
+              <p style="color:#222;font-size:12px;margin-top:8px;font-weight:700">Mở app ngân hàng quét mã chuyển khoản</p>
+            </div>
+
+            <div>
+              <div class="info-row">
+                <div><small>Chủ tài khoản</small><strong id="coName">-</strong></div>
+              </div>
+              <div class="info-row">
+                <div><small>Số tài khoản</small><strong id="coAcc">-</strong></div>
+                <button class="btn alt sm" type="button" data-copy-target="coAcc">Copy</button>
+              </div>
+              <div class="info-row">
+                <div><small>Số tiền</small><strong id="coAmount">-</strong></div>
+                <button class="btn alt sm" type="button" id="copyAmtBtn">Copy</button>
+              </div>
+              <div class="info-row">
+                <div><small>Nội dung chuyển khoản</small><strong id="coDesc">-</strong></div>
+                <button class="btn alt sm" type="button" data-copy-target="coDesc">Copy</button>
+              </div>
+
+              <div class="row-btns" style="margin-top:10px">
+                <a id="coPayosLink" class="btn alt" target="_blank" rel="noopener" style="display:none">Mở trang QR PayOS chính thức</a>
+                <button id="checkBtn" class="btn" type="button">Kiểm tra lại giao dịch</button>
+                <button id="newOrderBtn1" class="btn alt" type="button">Tạo đơn khác</button>
+              </div>
+            </div>
+          </div>
+          <p class="note">Vui lòng giữ đúng số tiền và nội dung chuyển khoản để hệ thống tự mở link ngay lập tức.</p>
+        </div>
+
+        <div id="readyBox" class="ready-box">
+          <h3>🎉 Thanh toán thành công!</h3>
+          <p style="color:#d6f5e6;font-size:15px">Link mini game Giáng Sinh riêng của hai bạn đã sẵn sàng:</p>
+          <div class="link-box" id="playUrlText">-</div>
+          <div class="row-btns" style="justify-content:center">
+            <a id="openGameBtn" class="btn green sm" href="#" target="_blank" rel="noopener">▶ Mở chơi ngay</a>
+            <button id="copyLinkBtn" class="btn sm" type="button">📋 Sao chép link</button>
+            <button id="newOrderBtn2" class="btn alt sm" type="button">Tạo thêm đơn khác</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const PACKAGES = {
+      "5_man": { label: "Gói Kỷ Niệm (5 Màn)", price: 20000 },
+      "8_man": { label: "Gói Trọn Vẹn (8 Màn)", price: 34000 },
+    };
+
+    let selectedPkg = "8_man";
+    let currentPhotoData = "";
+    let currentOrder = null;
+    let pollTimer = null;
+
+    // Tạo tuyết rơi nhẹ
+    (function makeSnow() {
+      const box = document.getElementById("snow");
+      for (let i = 0; i < 24; i++) {
+        const s = document.createElement("span");
+        s.style.left = Math.random() * 100 + "%";
+        s.style.animationDuration = 6 + Math.random() * 7 + "s";
+        s.style.animationDelay = -Math.random() * 10 + "s";
+        const sz = 3 + Math.random() * 5;
+        s.style.width = sz + "px";
+        s.style.height = sz + "px";
+        box.appendChild(s);
+      }
+    })();
+
+    function showScreen(id) {
+      document.querySelectorAll(".screen").forEach((el) => el.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function fmtVnd(n) {
+      return Number(n || 0).toLocaleString("vi-VN") + "đ";
+    }
+
+    function showFormErr(msg) {
+      const el = document.getElementById("formErr");
+      if (!msg) { el.style.display = "none"; el.textContent = ""; return; }
+      el.textContent = msg;
+      el.style.display = "block";
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function copyText(text, btn) {
+      const done = () => {
+        if (!btn) return;
+        const old = btn.textContent;
+        btn.textContent = "Đã copy!";
+        setTimeout(() => { btn.textContent = old; }, 1400);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    }
+
+    function fallbackCopy(text, done) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (_) {}
+      ta.remove();
+      done();
+    }
+
+    // Màn 1: chọn gói
+    document.querySelectorAll("[data-pick]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedPkg = btn.getAttribute("data-pick") || "8_man";
+        const info = PACKAGES[selectedPkg];
+        document.getElementById("pkgBadge").textContent = `${info.label} • ${fmtVnd(info.price)}`;
+        showFormErr("");
+        showScreen("s2");
+      });
+    });
+
+    document.getElementById("backToS1").addEventListener("click", () => showScreen("s1"));
+
+    // Radio chiều tặng
+    document.querySelectorAll("#variantCards input[name='variant']").forEach((inp) => {
+      inp.addEventListener("change", () => {
+        document.querySelectorAll("#variantCards .radio-card").forEach((c) => c.classList.remove("selected"));
+        inp.closest(".radio-card").classList.add("selected");
+      });
+    });
+
+    // Thêm/xóa câu hỏi Màn 1 (tối đa 5)
+    const qList = document.getElementById("qList");
+    const addQBtn = document.getElementById("addQBtn");
+
+    function renumberQuestions() {
+      const items = qList.querySelectorAll(".q-item");
+      items.forEach((item, idx) => {
+        item.querySelector(".q-title").textContent = `Câu hỏi ${idx + 1}`;
+      });
+      addQBtn.style.display = items.length >= 5 ? "none" : "inline-flex";
+    }
+
+    function addQuestionCard() {
+      if (qList.querySelectorAll(".q-item").length >= 5) return;
+      const div = document.createElement("div");
+      div.className = "q-item";
+      div.innerHTML =
+        `<div class="q-head">` +
+          `<strong class="q-title">Câu hỏi</strong>` +
+          `<button type="button" class="rm-btn">Xóa</button>` +
+        `</div>` +
+        `<div style="margin-bottom:8px"><input type="text" class="q-hoi" placeholder="VD: Lần đầu mình đi chơi ở đâu?" /></div>` +
+        `<div class="grid2" style="margin-bottom:8px">` +
+          `<input type="text" class="q-a" placeholder="Đáp án A" />` +
+          `<input type="text" class="q-b" placeholder="Đáp án B" />` +
+          `<input type="text" class="q-c" placeholder="Đáp án C" />` +
+          `<input type="text" class="q-d" placeholder="Đáp án D" />` +
+        `</div>` +
+        `<div>` +
+          `<label>Đáp án đúng</label>` +
+          `<select class="q-dung">` +
+            `<option value="0">A</option><option value="1">B</option>` +
+            `<option value="2">C</option><option value="3">D</option>` +
+          `</select>` +
+        `</div>`;
+      div.querySelector(".rm-btn").addEventListener("click", () => {
+        div.remove();
+        renumberQuestions();
+      });
+      qList.appendChild(div);
+      renumberQuestions();
+    }
+
+    addQBtn.addEventListener("click", addQuestionCard);
+    addQuestionCard();
+
+    // Tải & tự nén ảnh đôi trước khi gửi
+    const photoInput = document.getElementById("photoInput");
+    const photoPreview = document.getElementById("photoPreview");
+    const clearPhoto = document.getElementById("clearPhoto");
+    const photoStatus = document.getElementById("photoStatus");
+
+    photoInput.addEventListener("change", () => {
+      const file = photoInput.files && photoInput.files[0];
+      if (!file) return;
+      photoStatus.textContent = "Đang xử lý ảnh...";
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxSide = 900;
+          let w = img.width, h = img.height;
+          if (w > maxSide || h > maxSide) {
+            const ratio = maxSide / Math.max(w, h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          currentPhotoData = canvas.toDataURL("image/jpeg", 0.82);
+          photoPreview.src = currentPhotoData;
+          photoPreview.style.display = "block";
+          clearPhoto.style.display = "inline-flex";
+          const kb = Math.round((currentPhotoData.length * 0.75) / 1024);
+          photoStatus.textContent = `Đã chọn ảnh (${w}×${h}px, khoảng ${kb} KB).`;
+        };
+        img.onerror = () => {
+          currentPhotoData = "";
+          photoStatus.textContent = "Không đọc được file ảnh này. Hãy chọn ảnh JPG hoặc PNG nhé.";
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    clearPhoto.addEventListener("click", () => {
+      currentPhotoData = "";
+      photoInput.value = "";
+      photoPreview.style.display = "none";
+      clearPhoto.style.display = "none";
+      photoStatus.textContent = "";
+    });
+
+    // Gom dữ liệu form & gửi tạo đơn
+    document.getElementById("orderForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      showFormErr("");
+
+      const tenNam = document.getElementById("tenNam").value.trim();
+      const tenNu = document.getElementById("tenNu").value.trim();
+      if (!tenNam || !tenNu) {
+        showFormErr("Vui lòng nhập đầy đủ Tên bạn nam và Tên bạn nữ.");
+        return;
+      }
+
+      const variantInp = document.querySelector("input[name='variant']:checked");
+      const variant = variantInp ? variantInp.value : "nam-tang-nu";
+
+      const man1 = [];
+      const qItems = qList.querySelectorAll(".q-item");
+      for (let i = 0; i < qItems.length; i++) {
+        const it = qItems[i];
+        const hoi = it.querySelector(".q-hoi").value.trim();
+        if (!hoi) continue;
+        const a = it.querySelector(".q-a").value.trim();
+        const b = it.querySelector(".q-b").value.trim();
+        const c = it.querySelector(".q-c").value.trim();
+        const d = it.querySelector(".q-d").value.trim();
+        if (!a || !b || !c || !d) {
+          showFormErr(`Câu hỏi ${i + 1} ở Màn 1 chưa điền đủ 4 đáp án A/B/C/D.`);
+          return;
+        }
+        man1.push({ hoi, dapAn: [a, b, c, d], dung: Number(it.querySelector(".q-dung").value) });
+      }
+
+      const answers = { tenNam, tenNu };
+      if (man1.length) answers.man1 = man1;
+
+      const m3Hoi = document.getElementById("m3Hoi").value.trim();
+      if (m3Hoi) {
+        const m3a = document.getElementById("m3A").value.trim();
+        const m3b = document.getElementById("m3B").value.trim();
+        const m3c = document.getElementById("m3C").value.trim();
+        const m3d = document.getElementById("m3D").value.trim();
+        if (!m3a || !m3b || !m3c || !m3d) {
+          showFormErr("Câu hỏi Màn 3 chưa điền đủ 4 đáp án A/B/C/D.");
+          return;
+        }
+        answers.man3 = { hoi: m3Hoi, dapAn: [m3a, m3b, m3c, m3d], dung: Number(document.getElementById("m3Dung").value) };
+      }
+
+      const rawThu = document.getElementById("thuInput").value.replace(/\r/g, "").trim();
+      if (rawThu) {
+        answers.thu = rawThu.split("\n").map((line) => line.trimEnd());
+      }
+
+      const quaThat = document.getElementById("quaThat").value.trim();
+      if (quaThat) answers.quaThat = quaThat;
+
+      const submitBtn = document.getElementById("submitBtn");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Đang tạo đơn & mã QR...";
+
+      try {
+        const res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            packageId: selectedPkg,
+            variant,
+            answers,
+            photoData: currentPhotoData || undefined,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Không tạo được đơn hàng. Vui lòng thử lại.");
+        }
+
+        currentOrder = data;
+        try { localStorage.setItem("noel_order_" + data.orderCode, JSON.stringify(data)); } catch (_) {}
+        history.replaceState(null, "", `/?order=${data.orderCode}`);
+        showCheckout(data);
+        startPolling(data.orderCode);
+      } catch (err) {
+        showFormErr(err.message || "Có lỗi kết nối máy chủ.");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Hoàn tất & Tạo mã QR thanh toán →";
+      }
+    });
+
+    // Hiển thị màn QR
+    function showCheckout(order) {
+      currentOrder = order;
+      document.getElementById("coCode").textContent = order.orderCode || "-";
+      document.getElementById("coAmountBadge").textContent = order.amount ? fmtVnd(order.amount) : "Đang tải";
+      document.getElementById("coName").textContent = order.accountName || "-";
+      document.getElementById("coAcc").textContent = order.accountNumber || "-";
+      document.getElementById("coAmount").textContent = order.amount ? fmtVnd(order.amount) : "-";
+      document.getElementById("coDesc").textContent = order.description || "-";
+
+      const payosLink = document.getElementById("coPayosLink");
+      if (order.checkoutUrl) {
+        payosLink.href = order.checkoutUrl;
+        payosLink.style.display = "inline-flex";
+      } else {
+        payosLink.style.display = "none";
+      }
+
+      const qrImg = document.getElementById("qrImg");
+      const qrLoading = document.getElementById("qrLoading");
+      qrImg.dataset.fb = "0";
+      let src = "";
+      if (order.bin && order.accountNumber && order.amount) {
+        src = `https://img.vietqr.io/image/${encodeURIComponent(order.bin)}-${encodeURIComponent(order.accountNumber)}-compact2.png?amount=${encodeURIComponent(order.amount)}&addInfo=${encodeURIComponent(order.description || "")}&accountName=${encodeURIComponent(order.accountName || "")}`;
+      } else if (order.qrCode) {
+        src = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(order.qrCode)}`;
+      }
+      if (src) {
+        qrImg.onerror = () => {
+          if (qrImg.dataset.fb !== "1" && order.qrCode) {
+            qrImg.dataset.fb = "1";
+            qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(order.qrCode)}`;
+          } else {
+            qrImg.style.display = "none";
+            qrLoading.style.display = "block";
+          }
+        };
+        qrImg.onload = () => {
+          qrImg.style.display = "block";
+          qrLoading.style.display = "none";
+        };
+        qrImg.src = src;
+      } else {
+        qrImg.style.display = "none";
+        qrLoading.style.display = "block";
+      }
+
+      if (order.status === "ready") {
+        showReadyState(order.playUrl || `${location.origin}/play/${order.slug}`);
+      } else {
+        document.getElementById("pendingBox").style.display = "block";
+        document.getElementById("readyBox").style.display = "none";
+      }
+      showScreen("s3");
+    }
+
+    function showReadyState(playUrl) {
+      stopPolling();
+      document.getElementById("pendingBox").style.display = "none";
+      document.getElementById("readyBox").style.display = "block";
+      document.getElementById("playUrlText").textContent = playUrl;
+      document.getElementById("openGameBtn").href = playUrl;
+      document.getElementById("copyLinkBtn").onclick = () => copyText(playUrl, document.getElementById("copyLinkBtn"));
+    }
+
+    function stopPolling() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    }
+
+    async function checkStatus(orderCode, manual) {
+      try {
+        const res = await fetch(`/api/orders?code=${encodeURIComponent(orderCode)}`, { cache: "no-store" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (manual) document.getElementById("pollHint").textContent = data.error || "Không tìm thấy đơn hàng.";
+          return;
+        }
+        if (data.amount) {
+          document.getElementById("coAmountBadge").textContent = fmtVnd(data.amount);
+          document.getElementById("coAmount").textContent = fmtVnd(data.amount);
+        }
+        if (data.status === "ready") {
+          showReadyState(data.playUrl || `${location.origin}/play/${data.slug}`);
+        } else if (manual) {
+          document.getElementById("pollHint").textContent = "Chưa thấy tiền vào, bạn chờ thêm vài giây rồi bấm kiểm tra lại nhé!";
+        }
+      } catch (_) {
+        if (manual) document.getElementById("pollHint").textContent = "Lỗi mạng khi kiểm tra đơn. Thử lại sau giây lát.";
+      }
+    }
+
+    function startPolling(orderCode) {
+      stopPolling();
+      pollTimer = setInterval(() => checkStatus(orderCode, false), 3000);
+    }
+
+    // Nút copy trên màn QR
+    document.querySelectorAll("[data-copy-target]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-copy-target");
+        copyText(document.getElementById(id).textContent.trim(), btn);
+      });
+    });
+
+    document.getElementById("copyAmtBtn").addEventListener("click", function () {
+      const amt = currentOrder && currentOrder.amount ? String(currentOrder.amount) : document.getElementById("coAmount").textContent.replace(/\D/g, "");
+      copyText(amt, this);
+    });
+
+    document.getElementById("checkBtn").addEventListener("click", () => {
+      const code = currentOrder && currentOrder.orderCode;
+      if (code) checkStatus(code, true);
+    });
+
+    function resetToHome() {
+      stopPolling();
+      currentOrder = null;
+      history.replaceState(null, "", "/");
+      showScreen("s1");
+    }
+    document.getElementById("newOrderBtn1").addEventListener("click", resetToHome);
+    document.getElementById("newOrderBtn2").addEventListener("click", resetToHome);
+
+    // Tự khôi phục trạng thái đơn khi quay lại từ PayOS (?order=...)
+    (function initFromUrl() {
+      const orderParam = new URLSearchParams(location.search).get("order");
+      if (!orderParam) return;
+      let cached = null;
+      try { cached = JSON.parse(localStorage.getItem("noel_order_" + orderParam) || "null"); } catch (_) {}
+      showCheckout(cached || { orderCode: orderParam, status: "pending" });
+      checkStatus(orderParam, false);
+      startPolling(orderParam);
+    })();
+  </script>
+</body>
+</html>
