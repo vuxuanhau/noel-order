@@ -370,6 +370,42 @@
         }
 
         let html = await htmlRes.text();
+
+        // Chế độ gỡ lỗi: thêm ?debug=1 vào link để lấy đoạn code ghép ảnh của game
+        if (new URLSearchParams(location.search).get("debug") === "1") {
+          const lines = html.split("\n");
+          const re = /piece|ghep|ghép|anhGhep|photoUrl|rawPhoto|backgroundSize|backgroundPosition|background-size|background-position/i;
+          const keep = new Set();
+          lines.forEach((ln, i) => {
+            if (re.test(ln)) for (let k = Math.max(0, i - 2); k <= Math.min(lines.length - 1, i + 2); k++) keep.add(k);
+          });
+          const out = [];
+          let prev = -2;
+          Array.from(keep).sort((a, b) => a - b).forEach((i) => {
+            if (i !== prev + 1) out.push("-----");
+            out.push((i + 1) + ": " + lines[i].slice(0, 400));
+            prev = i;
+          });
+          const text = out.slice(0, 450).join("\n");
+          wrapEl.style.display = "none";
+          const box = document.createElement("div");
+          box.style.cssText = "position:fixed;inset:0;background:#10151c;padding:12px;z-index:99999;display:flex;flex-direction:column;gap:8px";
+          const ta = document.createElement("textarea");
+          ta.readOnly = true;
+          ta.value = text;
+          ta.style.cssText = "flex:1;width:100%;background:#1d2530;color:#c9d4e0;font:12px monospace;border:1px solid #66727f;padding:8px";
+          const btn = document.createElement("button");
+          btn.textContent = "Sao chép tất cả";
+          btn.onclick = async () => {
+            try { await navigator.clipboard.writeText(text); }
+            catch (e) { ta.select(); document.execCommand("copy"); }
+            btn.textContent = "Đã sao chép!";
+          };
+          box.appendChild(btn);
+          box.appendChild(ta);
+          document.body.appendChild(box);
+          return;
+        }
         const rawAnswers = order.answers && typeof order.answers === "object" ? order.answers : {};
         const answers = Object.assign({}, rawAnswers);
         const srcPhoto = answers.photoUrl || answers.anhGhep || answers.photoPixelUrl;
