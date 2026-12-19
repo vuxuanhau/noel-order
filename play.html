@@ -76,7 +76,6 @@
         img.onload = () => {
           clearTimeout(timer);
           try {
-            // 1. Tranh pixel tỉ lệ 5:4 cho Màn 6 (40x32 chia đều cho lưới 4x4)
             const small = document.createElement("canvas");
             small.width = 40;
             small.height = 32;
@@ -92,7 +91,6 @@
             bCtx.drawImage(small, 0, 0, 40, 32, 0, 0, 320, 256);
             const pixelUrl = big.toDataURL("image/png");
 
-            // 2. Ma trận bánh quy 11 hàng x 14 cột cho Màn 2
             const cCanvas = document.createElement("canvas");
             cCanvas.width = 14;
             cCanvas.height = 11;
@@ -179,7 +177,6 @@
         const rawAnswers = order.answers && typeof order.answers === "object" ? order.answers : {};
         const answers = Object.assign({}, rawAnswers);
 
-        // Chuyển ảnh khách thành pixel trước khi đưa vào game
         if (answers.photoUrl) {
           msgEl.textContent = "Đang biến ảnh kỷ niệm thành pixel...";
           const pixelAssets = await buildCustomerPixelAssets(answers.photoUrl);
