@@ -4,7 +4,7 @@ import { PayOS } from "@payos/node";
 
 const PACKAGES = {
   "5_man": 20000,
-  "8_man": 34000,
+  "8_man": 29000,
 };
 
 function getSiteUrl(req) {
