@@ -36,6 +36,7 @@
     const wrapEl = document.getElementById("wrap");
     const frameEl = document.getElementById("frame");
 
+    /* ================= TÔ BÁNH: đổi ảnh khách -> lưới 14x11 ================= */
     const COOKIE_PALETTE = [
       { key: "r", rgb: [216, 50, 60] },
       { key: "y", rgb: [255, 208, 138] },
@@ -44,11 +45,24 @@
       { key: "k", rgb: [255, 143, 184] }
     ];
 
+    function rgbToLab(r, g, b) {
+      const f = (v) => { v /= 255; return v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92; };
+      const R = f(r), G = f(g), B = f(b);
+      const X = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047;
+      const Y = R * 0.2126 + G * 0.7152 + B * 0.0722;
+      const Z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883;
+      const t = (v) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
+      const fx = t(X), fy = t(Y), fz = t(Z);
+      return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+    }
+    COOKIE_PALETTE.forEach((p) => { p.lab = rgbToLab(p.rgb[0], p.rgb[1], p.rgb[2]); });
+
     function closestCookieKey(r, g, b) {
-      let best = "b", minDist = Infinity;
+      const lab = rgbToLab(r, g, b);
+      let best = "b", min = Infinity;
       for (const p of COOKIE_PALETTE) {
-        const d = (r - p.rgb[0]) ** 2 + (g - p.rgb[1]) ** 2 + (b - p.rgb[2]) ** 2;
-        if (d < minDist) { minDist = d; best = p.key; }
+        const d = (lab[0] - p.lab[0]) ** 2 + (lab[1] - p.lab[1]) ** 2 + (lab[2] - p.lab[2]) ** 2;
+        if (d < min) { min = d; best = p.key; }
       }
       return best;
     }
@@ -62,6 +76,63 @@
       const sx = (iw - sw) / 2;
       const sy = (ih - sh) / 2;
       ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
+    }
+
+    // Ảnh -> lưới màu: lấy trung bình từng ô, kéo giãn tương phản, tăng nhẹ màu, so màu theo Lab
+    function buildCookieGrid(img, cols, rows) {
+      const OS = 6; // lấy mẫu mỗi ô 6x6 điểm rồi tính trung bình
+      const big = document.createElement("canvas");
+      big.width = cols * OS;
+      big.height = rows * OS;
+      const bctx = big.getContext("2d", { willReadFrequently: true });
+      bctx.imageSmoothingEnabled = true;
+      bctx.imageSmoothingQuality = "high";
+      drawCover(bctx, img, big.width, big.height);
+      const data = bctx.getImageData(0, 0, big.width, big.height).data;
+
+      const cells = [];
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          let r = 0, g = 0, b = 0, a = 0;
+          for (let dy = 0; dy < OS; dy++) {
+            for (let dx = 0; dx < OS; dx++) {
+              const i = ((y * OS + dy) * big.width + (x * OS + dx)) * 4;
+              const al = data[i + 3] / 255;
+              r += data[i] * al; g += data[i + 1] * al; b += data[i + 2] * al; a += al;
+            }
+          }
+          const n = OS * OS;
+          if (a / n < 0.4) { cells.push(null); continue; }
+          cells.push([r / a, g / a, b / a]);
+        }
+      }
+
+      const lums = cells.filter(Boolean).map((c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]).sort((p, q) => p - q);
+      let lo = 0, hi = 255;
+      if (lums.length > 10) {
+        lo = lums[Math.floor(lums.length * 0.04)];
+        hi = lums[Math.min(lums.length - 1, Math.floor(lums.length * 0.96))];
+      }
+      if (hi - lo < 40) { lo = Math.max(0, lo - 20); hi = Math.min(255, hi + 20); }
+      const clamp = (v) => Math.max(0, Math.min(255, v));
+      const grid = [];
+      for (let y = 0; y < rows; y++) {
+        let row = "";
+        for (let x = 0; x < cols; x++) {
+          const c = cells[y * cols + x];
+          if (!c) { row += "."; continue; }
+          let r = clamp((c[0] - lo) * 255 / (hi - lo));
+          let g = clamp((c[1] - lo) * 255 / (hi - lo));
+          let b = clamp((c[2] - lo) * 255 / (hi - lo));
+          const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+          r = clamp(gray + (r - gray) * 1.25);
+          g = clamp(gray + (g - gray) * 1.25);
+          b = clamp(gray + (b - gray) * 1.25);
+          row += closestCookieKey(r, g, b);
+        }
+        grid.push(row);
+      }
+      return grid;
     }
 
     function buildCustomerAssets(imageUrl) {
@@ -82,24 +153,7 @@
             cleanCtx.imageSmoothingQuality = "high";
             drawCover(cleanCtx, img, 400, 320);
             const rawPhotoUrl = clean.toDataURL("image/jpeg", 0.92);
-
-            const cols = 14, rows = 11;
-            const cCanvas = document.createElement("canvas");
-            cCanvas.width = cols;
-            cCanvas.height = rows;
-            const cCtx = cCanvas.getContext("2d");
-            cCtx.imageSmoothingEnabled = true;
-            drawCover(cCtx, img, cols, rows);
-            const px = cCtx.getImageData(0, 0, cols, rows).data;
-            const banhMau = [];
-            for (let y = 0; y < rows; y++) {
-              let row = "";
-              for (let x = 0; x < cols; x++) {
-                const i = (y * cols + x) * 4;
-                row += px[i + 3] < 100 ? "." : closestCookieKey(px[i], px[i + 1], px[i + 2]);
-              }
-              banhMau.push(row);
-            }
+            const banhMau = buildCookieGrid(img, 14, 11);
             resolve({ rawPhotoUrl, banhMau });
           } catch (e) {
             console.warn("Không xử lý được ảnh khách:", e);
@@ -118,6 +172,160 @@
       });
     }
 
+    /* ============ Script chạy BÊN TRONG game (được chèn vào iframe) ============ */
+    function injectedScript(c) {
+      var _d;
+      var PAL = { r: [216, 50, 60], y: [255, 208, 138], w: [255, 246, 234], b: [122, 74, 43], k: [255, 143, 184] };
+      var rawUrl = c.rawPhotoUrl || c.photoUrl || c.anhGhep || c.photoPixelUrl;
+
+      function merge(b, o) {
+        if (!b || typeof b !== "object") return o;
+        var r = Object.assign({}, b);
+        if (o.tenNam) r.tenNam = o.tenNam;
+        if (o.tenNu) r.tenNu = o.tenNu;
+        if (Array.isArray(o.man1) && o.man1.length) {
+          r.man1 = Array.isArray(b.man1)
+            ? b.man1.map(function (x, i) { return (o.man1[i] && o.man1[i].hoi) ? o.man1[i] : x; })
+            : o.man1;
+        }
+        if (o.man3 && o.man3.hoi) {
+          r.man3 = o.man3;
+          if (Array.isArray(b.man3Cua) && b.man3Cua.length) {
+            r.man3Cua = b.man3Cua.slice();
+            r.man3Cua[0] = o.man3;
+          }
+        }
+        if (Array.isArray(o.man3Cua) && o.man3Cua.length) {
+          r.man3Cua = Array.isArray(b.man3Cua)
+            ? b.man3Cua.map(function (x, i) { return (o.man3Cua[i] && o.man3Cua[i].hoi) ? o.man3Cua[i] : x; })
+            : o.man3Cua;
+        }
+        if (Array.isArray(o.thu) && o.thu.length) r.thu = o.thu;
+        if (o.quaThat) r.quaThat = o.quaThat;
+        if (Array.isArray(o.banhMau) && o.banhMau.length) r.banhMau = o.banhMau;
+        var p = o.rawPhotoUrl || o.photoUrl || o.anhGhep || o.photoPixelUrl;
+        if (p) { r.photoUrl = p; r.anhGhep = p; r.photoPixelUrl = p; r.rawPhotoUrl = p; }
+        return r;
+      }
+
+      Object.defineProperty(window, "GAME_DATA", {
+        configurable: true,
+        enumerable: true,
+        get: function () { return _d; },
+        set: function (v) { _d = merge(v, c); }
+      });
+
+      /* ---- Ảnh mẫu của phần TÔ BÁNH: vẽ đúng lưới 14x11 mà người chơi phải tô ---- */
+      function showExcelPreview(st, show) {
+        var ex = document.getElementById("__excelPreview");
+        if (!show) { if (ex) ex.style.display = "none"; return; }
+        if (!ex) {
+          var rows = c.banhMau;
+          if (Array.isArray(rows) && rows.length) {
+            var S = 24, n = rows.length, cols = rows[0].length;
+            ex = document.createElement("canvas");
+            ex.width = cols * S;
+            ex.height = n * S;
+            var ctx = ex.getContext("2d");
+            ctx.fillStyle = "#d9a04e";
+            ctx.fillRect(0, 0, ex.width, ex.height);
+            for (var y = 0; y < n; y++) {
+              for (var x = 0; x < cols; x++) {
+                var k = rows[y].charAt(x);
+                if (!PAL[k]) continue;
+                ctx.fillStyle = "rgb(" + PAL[k].join(",") + ")";
+                ctx.beginPath();
+                ctx.arc((x + 0.5) * S, (y + 0.5) * S, S * 0.43, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          } else if (rawUrl) {
+            ex = document.createElement("img");
+            ex.src = rawUrl;
+          } else return;
+          ex.id = "__excelPreview";
+          ex.style.cssText = "position:absolute;left:30.88%;top:33.33%;width:15.03%;height:21.16%;object-fit:cover;pointer-events:none;z-index:15;border:2px solid #5a3820;box-sizing:border-box;background:#d9a04e;";
+          st.appendChild(ex);
+        }
+        ex.style.display = "block";
+      }
+
+      /* ---- Phần GHÉP ẢNH: giữ nguyên cách game cắt mảnh, chỉ thay ảnh ---- */
+      function patchPieces() {
+        var pieces = document.querySelectorAll(".piece");
+        for (var i = 0; i < pieces.length; i++) {
+          var pc = pieces[i];
+          var url = 'url("' + rawUrl + '")';
+
+          if (pc.dataset.patched === "1") {
+            // game có thể set lại ảnh gốc -> ép lại ảnh của khách
+            if (pc.style.getPropertyPriority("background-image") !== "important") {
+              pc.style.setProperty("background-image", url, "important");
+            }
+            continue;
+          }
+
+          var cs = getComputedStyle(pc);
+          var hasBg = cs.backgroundImage && cs.backgroundImage !== "none";
+          var size, pos;
+          if (hasBg) {
+            // dùng đúng kích thước + vị trí cắt mà game đã tính cho mảnh này
+            size = cs.backgroundSize;
+            pos = cs.backgroundPosition;
+          } else {
+            // dự phòng nếu game không dùng background cho mảnh
+            var d = pc.dataset;
+            var raw = d.correct != null ? d.correct : (d.idx != null ? d.idx : (d.index != null ? d.index : i));
+            var idx = parseInt(raw, 10);
+            if (isNaN(idx)) idx = i;
+            size = "400% 400%";
+            pos = ((idx % 4) * 33.3333) + "% " + (Math.floor(idx / 4) % 4 * 33.3333) + "%";
+          }
+          pc.style.setProperty("background-image", url, "important");
+          pc.style.setProperty("background-size", size, "important");
+          pc.style.setProperty("background-position", pos, "important");
+          pc.style.setProperty("background-repeat", "no-repeat", "important");
+          pc.dataset.patched = "1";
+        }
+      }
+
+      function showPuzzlePreview(st, show) {
+        var m6 = document.getElementById("__m6Preview");
+        if (!show || !rawUrl) { if (m6) m6.style.display = "none"; return; }
+        if (!m6) {
+          m6 = document.createElement("img");
+          m6.id = "__m6Preview";
+          m6.src = rawUrl;
+          m6.style.cssText = "position:absolute;left:18.53%;top:34.92%;width:13.69%;height:19.44%;object-fit:cover;pointer-events:none;z-index:15;border:2px solid #5a3820;box-sizing:border-box;background:#fff;";
+          st.appendChild(m6);
+        }
+        m6.style.display = "block";
+        patchPieces();
+      }
+
+      function syncPreviews() {
+        var st = document.getElementById("stage");
+        if (!st) return;
+        var txt = document.body ? (document.body.innerText || "") : "";
+        showExcelPreview(st, /GIỐNG\s*:/i.test(txt));
+        showPuzzlePreview(st, /GHÉP\s*:/i.test(txt));
+      }
+
+      setInterval(syncPreviews, 200);
+      document.addEventListener("DOMContentLoaded", function () {
+        syncPreviews();
+        if (window.MutationObserver && document.body) {
+          var pending = false;
+          new MutationObserver(function () {
+            if (pending) return;
+            pending = true;
+            requestAnimationFrame(function () { pending = false; syncPreviews(); });
+          }).observe(document.body, { childList: true, subtree: true });
+        }
+      });
+    }
+
+    /* ================= UI tải game ================= */
     function showError(title, message, showRetry) {
       titleEl.textContent = title;
       msgEl.textContent = message;
@@ -196,61 +404,7 @@
         const baseHref = `${location.origin}/${folder}/`;
         const inject =
           `<base href="${baseHref}">` +
-          `<script>(function(){` +
-          `var c=${safeJson},_d;` +
-          `function m(b,o){` +
-          `if(!b||typeof b!=="object")return o;` +
-          `var r=Object.assign({},b);` +
-          `if(o.tenNam)r.tenNam=o.tenNam;` +
-          `if(o.tenNu)r.tenNu=o.tenNu;` +
-          `if(Array.isArray(o.man1)&&o.man1.length)r.man1=Array.isArray(b.man1)?b.man1.map(function(x,i){return(o.man1[i]&&o.man1[i].hoi)?o.man1[i]:x}):o.man1;` +
-          `if(o.man3&&o.man3.hoi){r.man3=o.man3;if(Array.isArray(b.man3Cua)&&b.man3Cua.length){r.man3Cua=b.man3Cua.slice();r.man3Cua[0]=o.man3;}}` +
-          `if(Array.isArray(o.man3Cua)&&o.man3Cua.length)r.man3Cua=Array.isArray(b.man3Cua)?b.man3Cua.map(function(x,i){return(o.man3Cua[i]&&o.man3Cua[i].hoi)?o.man3Cua[i]:x}):o.man3Cua;` +
-          `if(Array.isArray(o.thu)&&o.thu.length)r.thu=o.thu;` +
-          `if(o.quaThat)r.quaThat=o.quaThat;` +
-          `if(Array.isArray(o.banhMau)&&o.banhMau.length)r.banhMau=o.banhMau;` +
-          `var p=o.rawPhotoUrl||o.photoUrl||o.anhGhep||o.photoPixelUrl;` +
-          `if(p){r.photoUrl=p;r.anhGhep=p;r.photoPixelUrl=p;r.rawPhotoUrl=p;}` +
-          `return r;}` +
-          `Object.defineProperty(window,"GAME_DATA",{configurable:true,enumerable:true,get:function(){return _d},set:function(v){_d=m(v,c)}});` +
-
-          `function syncPreviews(){` +
-          `var st=document.getElementById("stage");if(!st)return;` +
-          `var txt=document.body?(document.body.innerText||""):"";` +
-          `var isM2=/GIỐNG\\s*:/i.test(txt);` +
-          `var isM6=/GHÉP\\s*:/i.test(txt);` +
-          `var rawUrl=c.rawPhotoUrl||c.photoUrl||c.anhGhep;` +
-
-          `var ex=document.getElementById("__excelPreview");` +
-          `if(isM2&&rawUrl){` +
-          `if(!ex){ex=document.createElement("img");ex.id="__excelPreview";ex.src=rawUrl;ex.style.cssText="position:absolute;left:30.88%;top:33.33%;width:15.03%;height:21.16%;object-fit:cover;pointer-events:none;z-index:15;border:2px solid #5a3820;box-sizing:border-box;background:#fff;";st.appendChild(ex);}` +
-          `ex.style.display="block";` +
-          `}else if(ex){ex.style.display="none";}` +
-
-          `var m6=document.getElementById("__m6Preview");` +
-          `if(isM6&&rawUrl){` +
-          `if(!m6){m6=document.createElement("img");m6.id="__m6Preview";m6.src=rawUrl;m6.style.cssText="position:absolute;left:18.53%;top:34.92%;width:13.69%;height:19.44%;object-fit:cover;pointer-events:none;z-index:15;border:2px solid #5a3820;box-sizing:border-box;background:#fff;";st.appendChild(m6);}` +
-          `m6.style.display="block";` +
-          `var pieces=document.querySelectorAll(".piece");` +
-          `for(var i=0;i<pieces.length;i++){` +
-          `var pc=pieces[i];` +
-          `if(pc.dataset.patched!=="1"){` +
-          `var idx=parseInt(pc.dataset.correct||pc.dataset.idx||pc.dataset.index||i,10);` +
-          `if(isNaN(idx))idx=i;` +
-          `var col=idx%4,row=Math.floor(idx/4)%4;` +
-          `pc.style.backgroundImage='url("'+rawUrl+'")';` +
-          `pc.style.backgroundSize="400% 400%";` +
-          `pc.style.backgroundPosition=(col*33.3333)+"% "+(row*33.3333)+"%";` +
-          `pc.style.backgroundRepeat="no-repeat";` +
-          `pc.dataset.patched="1";` +
-          `}` +
-          `}` +
-          `}else if(m6){m6.style.display="none";}` +
-          `}` +
-
-          `setInterval(syncPreviews,300);` +
-          `document.addEventListener("DOMContentLoaded",syncPreviews);` +
-          `})();<\/script>`;
+          "<script>(" + injectedScript.toString() + ")(" + safeJson + ");<\/script>";
 
         if (/<head[^>]*>/i.test(html)) {
           html = html.replace(/<head[^>]*>/i, (tag) => tag + inject);
