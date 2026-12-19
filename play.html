@@ -36,6 +36,98 @@
     const wrapEl = document.getElementById("wrap");
     const frameEl = document.getElementById("frame");
 
+    // 5 màu nguyên liệu làm bánh khớp config Màn 2 (r, y, w, b, k)
+    const COOKIE_PALETTE = [
+      { key: "r", rgb: [214, 48, 49] },   // đỏ
+      { key: "y", rgb: [241, 196, 15] },  // vàng
+      { key: "w", rgb: [245, 246, 250] }, // trắng
+      { key: "b", rgb: [111, 78, 55] },   // nâu
+      { key: "k", rgb: [253, 121, 168] }  // hồng kẹo
+    ];
+
+    function closestCookieKey(r, g, b) {
+      let best = "b", minDist = Infinity;
+      for (const p of COOKIE_PALETTE) {
+        const d = (r - p.rgb[0]) ** 2 + (g - p.rgb[1]) ** 2 + (b - p.rgb[2]) ** 2;
+        if (d < minDist) { minDist = d; best = p.key; }
+      }
+      return best;
+    }
+
+    function drawCover(ctx, img, dw, dh) {
+      const iw = img.naturalWidth || img.width;
+      const ih = img.naturalHeight || img.height;
+      const scale = Math.max(dw / iw, dh / ih);
+      const sw = dw / scale;
+      const sh = dh / scale;
+      const sx = (iw - sw) / 2;
+      const sy = (ih - sh) / 2;
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
+    }
+
+    // Chuyển ảnh khách thành: pixelUrl (40x32 phóng nét 320x256 cho Màn 6) & banhMau (11x14 cho Màn 2)
+    function buildCustomerPixelAssets(imageUrl) {
+      return new Promise((resolve) => {
+        if (!imageUrl || typeof imageUrl !== "string") return resolve(null);
+        const img = new Image();
+        img.crossOrigin = "Anonymous";
+        const timer = setTimeout(() => resolve(null), 10000);
+
+        img.onload = () => {
+          clearTimeout(timer);
+          try {
+            // 1. Tranh pixel tỉ lệ 5:4 cho Màn 6 (40x32 chia đều cho lưới 4x4)
+            const small = document.createElement("canvas");
+            small.width = 40;
+            small.height = 32;
+            const sCtx = small.getContext("2d");
+            sCtx.imageSmoothingEnabled = true;
+            drawCover(sCtx, img, 40, 32);
+
+            const big = document.createElement("canvas");
+            big.width = 320;
+            big.height = 256;
+            const bCtx = big.getContext("2d");
+            bCtx.imageSmoothingEnabled = false;
+            bCtx.drawImage(small, 0, 0, 40, 32, 0, 0, 320, 256);
+            const pixelUrl = big.toDataURL("image/png");
+
+            // 2. Ma trận bánh quy 11 hàng x 14 cột cho Màn 2
+            const cCanvas = document.createElement("canvas");
+            cCanvas.width = 14;
+            cCanvas.height = 11;
+            const cCtx = cCanvas.getContext("2d");
+            cCtx.imageSmoothingEnabled = true;
+            drawCover(cCtx, img, 14, 11);
+            const px = cCtx.getImageData(0, 0, 14, 11).data;
+            const banhMau = [];
+            for (let y = 0; y < 11; y++) {
+              let row = "";
+              for (let x = 0; x < 14; x++) {
+                const i = (y * 14 + x) * 4;
+                row += px[i + 3] < 100 ? "." : closestCookieKey(px[i], px[i + 1], px[i + 2]);
+              }
+              banhMau.push(row);
+            }
+
+            resolve({ pixelUrl, banhMau });
+          } catch (e) {
+            console.warn("Không chuyển pixel được ảnh khách:", e);
+            resolve(null);
+          }
+        };
+
+        img.onerror = () => {
+          clearTimeout(timer);
+          resolve(null);
+        };
+
+        img.src = imageUrl.startsWith("data:")
+          ? imageUrl
+          : imageUrl + (imageUrl.includes("?") ? "&" : "?") + "t=" + Date.now();
+      });
+    }
+
     function showError(title, message, showRetry) {
       titleEl.textContent = title;
       msgEl.textContent = message;
@@ -84,7 +176,21 @@
         }
 
         let html = await htmlRes.text();
-        const answers = order.answers && typeof order.answers === "object" ? order.answers : {};
+        const rawAnswers = order.answers && typeof order.answers === "object" ? order.answers : {};
+        const answers = Object.assign({}, rawAnswers);
+
+        // Chuyển ảnh khách thành pixel trước khi đưa vào game
+        if (answers.photoUrl) {
+          msgEl.textContent = "Đang biến ảnh kỷ niệm thành pixel...";
+          const pixelAssets = await buildCustomerPixelAssets(answers.photoUrl);
+          if (pixelAssets) {
+            answers.banhMau = pixelAssets.banhMau;
+            answers.anhGhep = pixelAssets.pixelUrl;
+            answers.photoPixelUrl = pixelAssets.pixelUrl;
+            answers.photoUrl = pixelAssets.pixelUrl;
+          }
+        }
+
         const safeJson = JSON.stringify(answers)
           .replace(/</g, "\\u003c")
           .replace(/>/g, "\\u003e")
@@ -113,7 +219,8 @@
           `}` +
           `if(Array.isArray(o.thu)&&o.thu.length)r.thu=o.thu;` +
           `if(o.quaThat)r.quaThat=o.quaThat;` +
-          `if(o.photoUrl){r.photoUrl=o.photoUrl;r.anhGhep=o.photoUrl;}` +
+          `if(Array.isArray(o.banhMau)&&o.banhMau.length)r.banhMau=o.banhMau;` +
+          `if(o.photoUrl){r.photoUrl=o.photoUrl;r.anhGhep=o.anhGhep||o.photoUrl;r.photoPixelUrl=o.photoPixelUrl||o.photoUrl;}` +
           `return r;}` +
           `Object.defineProperty(window,"GAME_DATA",{configurable:true,enumerable:true,get:function(){return _d},set:function(v){_d=m(v,c)}});` +
           `})();<\/script>`;
