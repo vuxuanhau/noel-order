@@ -36,7 +36,7 @@
     const wrapEl = document.getElementById("wrap");
     const frameEl = document.getElementById("frame");
 
-    // 5 màu nguyên liệu làm bánh khớp màu hiển thị thật trên khay (r, y, w, b, k)
+    // 5 màu nguyên liệu làm bánh khớp màu thật trên khay (r, y, w, b, k)
     const COOKIE_PALETTE = [
       { key: "r", rgb: [216, 50, 60] },   // đỏ (#d8323c)
       { key: "y", rgb: [255, 208, 138] }, // vàng kem (#ffd08a)
@@ -65,7 +65,7 @@
       ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
     }
 
-    // Chuyển ảnh khách thành: pixelUrl (40x32 phóng nét 320x256 cho Màn 6) & banhMau (11x14 cho Màn 2)
+    // Tạo: (1) rawPhotoUrl rõ nét không pixel cho Màn 2 & Màn 6; (2) banhMau pixel cho khay bánh Màn 2
     function buildCustomerPixelAssets(imageUrl) {
       return new Promise((resolve) => {
         if (!imageUrl || typeof imageUrl !== "string") return resolve(null);
@@ -76,43 +76,38 @@
         img.onload = () => {
           clearTimeout(timer);
           try {
-            // 1. Tranh pixel tỉ lệ 5:4 cho Màn 6 (40x32 chia đều cho lưới 4x4)
-            const small = document.createElement("canvas");
-            small.width = 40;
-            small.height = 32;
-            const sCtx = small.getContext("2d");
-            sCtx.imageSmoothingEnabled = true;
-            drawCover(sCtx, img, 40, 32);
+            // 1. Ảnh gốc rõ nét cắt chuẩn tỉ lệ 5:4 (400x320) — KHÔNG pixel hóa
+            const clean = document.createElement("canvas");
+            clean.width = 400;
+            clean.height = 320;
+            const cleanCtx = clean.getContext("2d");
+            cleanCtx.imageSmoothingEnabled = true;
+            cleanCtx.imageSmoothingQuality = "high";
+            drawCover(cleanCtx, img, 400, 320);
+            const rawPhotoUrl = clean.toDataURL("image/jpeg", 0.92);
 
-            const big = document.createElement("canvas");
-            big.width = 320;
-            big.height = 256;
-            const bCtx = big.getContext("2d");
-            bCtx.imageSmoothingEnabled = false;
-            bCtx.drawImage(small, 0, 0, 40, 32, 0, 0, 320, 256);
-            const pixelUrl = big.toDataURL("image/png");
-
-            // 2. Ma trận bánh quy 11 hàng x 14 cột cho Màn 2
+            // 2. Ma trận bánh quy 14 cột x 11 hàng cho khay tô bánh Màn 2
+            const cols = 14, rows = 11;
             const cCanvas = document.createElement("canvas");
-            cCanvas.width = 14;
-            cCanvas.height = 11;
+            cCanvas.width = cols;
+            cCanvas.height = rows;
             const cCtx = cCanvas.getContext("2d");
             cCtx.imageSmoothingEnabled = true;
-            drawCover(cCtx, img, 14, 11);
-            const px = cCtx.getImageData(0, 0, 14, 11).data;
+            drawCover(cCtx, img, cols, rows);
+            const px = cCtx.getImageData(0, 0, cols, rows).data;
             const banhMau = [];
-            for (let y = 0; y < 11; y++) {
+            for (let y = 0; y < rows; y++) {
               let row = "";
-              for (let x = 0; x < 14; x++) {
-                const i = (y * 14 + x) * 4;
+              for (let x = 0; x < cols; x++) {
+                const i = (y * cols + x) * 4;
                 row += px[i + 3] < 100 ? "." : closestCookieKey(px[i], px[i + 1], px[i + 2]);
               }
               banhMau.push(row);
             }
 
-            resolve({ pixelUrl, banhMau });
+            resolve({ rawPhotoUrl, banhMau });
           } catch (e) {
-            console.warn("Không chuyển pixel được ảnh khách:", e);
+            console.warn("Không xử lý được ảnh khách:", e);
             resolve(null);
           }
         };
@@ -183,15 +178,17 @@
         const answers = Object.assign({}, rawAnswers);
         const srcPhoto = answers.photoUrl || answers.anhGhep || answers.photoPixelUrl;
 
-        // Chuyển ảnh khách thành pixel trước khi đưa vào game
         if (srcPhoto) {
-          msgEl.textContent = "Đang biến ảnh kỷ niệm thành pixel...";
-          const pixelAssets = await buildCustomerPixelAssets(srcPhoto);
-          if (pixelAssets) {
-            answers.banhMau = pixelAssets.banhMau;
-            answers.anhGhep = pixelAssets.pixelUrl;
-            answers.photoPixelUrl = pixelAssets.pixelUrl;
-            answers.photoUrl = pixelAssets.pixelUrl;
+          msgEl.textContent = "Đang chuẩn bị ảnh kỷ niệm...";
+          const assets = await buildCustomerPixelAssets(srcPhoto);
+          if (assets) {
+            answers.banhMau = assets.banhMau;
+            answers.rawPhotoUrl = assets.rawPhotoUrl;
+            answers.anhGhep = assets.rawPhotoUrl;
+            answers.photoUrl = assets.rawPhotoUrl;
+            answers.photoPixelUrl = assets.rawPhotoUrl;
+          } else {
+            answers.rawPhotoUrl = srcPhoto;
           }
         }
 
@@ -206,7 +203,6 @@
           `<base href="${baseHref}">` +
           `<script>(function(){` +
           `var c=${safeJson},_d;` +
-          `var PAL={r:"#d8323c",y:"#ffd08a",w:"#fff6ea",b:"#7a4a2b",k:"#ff8fb8"};` +
           `function m(b,o){` +
           `if(!b||typeof b!=="object")return o;` +
           `var r=Object.assign({},b);` +
@@ -225,44 +221,60 @@
           `if(Array.isArray(o.thu)&&o.thu.length)r.thu=o.thu;` +
           `if(o.quaThat)r.quaThat=o.quaThat;` +
           `if(Array.isArray(o.banhMau)&&o.banhMau.length)r.banhMau=o.banhMau;` +
-          `var p=o.photoUrl||o.anhGhep||o.photoPixelUrl;` +
-          `if(p){r.photoUrl=p;r.anhGhep=o.anhGhep||p;r.photoPixelUrl=o.photoPixelUrl||p;}` +
+          `var p=o.rawPhotoUrl||o.photoUrl||o.anhGhep||o.photoPixelUrl;` +
+          `if(p){r.photoUrl=p;r.anhGhep=p;r.photoPixelUrl=p;r.rawPhotoUrl=p;}` +
           `return r;}` +
           `Object.defineProperty(window,"GAME_DATA",{configurable:true,enumerable:true,get:function(){return _d},set:function(v){_d=m(v,c)}});` +
+
+          // Sửa hiển thị mảnh ghép Màn 6: quy đổi background-position px gốc sang % chuẩn của lưới 4x4
+          `function fixPieceBg(pc,imgUrl){` +
+          `var cs=window.getComputedStyle(pc);` +
+          `var pos=(pc.style.backgroundPosition||cs.backgroundPosition||"0px 0px").trim().split(/\\s+/);` +
+          `var rawX=parseFloat(pos[0])||0, rawY=parseFloat(pos[1])||0;` +
+          `var col,row;` +
+          `if(Math.abs(rawX)<=100 && (pos[0]||"").indexOf("%")!==-1){col=Math.round((rawX/100)*3);row=Math.round((rawY/100)*3);}` +
+          `else{` +
+          `var pw=pc.offsetWidth||56, ph=pc.offsetHeight||48;` +
+          `col=Math.round(Math.abs(rawX)/pw); row=Math.round(Math.abs(rawY)/ph);` +
+          // Nếu tọa độ cũ đo từ ảnh nền 1344x756 (x ~ 249, y ~ 264) thì trừ offset rồi chia đều 4x4
+          `if(col>3||row>3){col=Math.round((Math.abs(rawX)-249)/46);row=Math.round((Math.abs(rawY)-264)/37);}` +
+          `}` +
+          `col=Math.max(0,Math.min(3,col)); row=Math.max(0,Math.min(3,row));` +
+          `pc.style.backgroundImage='url("'+imgUrl+'")';` +
+          `pc.style.backgroundSize="400% 400%";` +
+          `pc.style.backgroundPosition=(col*33.3333)+"% "+(row*33.3333)+"%";` +
+          `pc.style.backgroundRepeat="no-repeat";` +
+          `pc.style.imageRendering="auto";` +
+          `pc.dataset.patched="1";` +
+          `}` +
 
           `function syncPreviews(){` +
           `var st=document.getElementById("stage");if(!st)return;` +
           `var txt=document.body?(document.body.innerText||""):"";` +
           `var isM2=/GIỐNG\\s*:/i.test(txt);` +
           `var isM6=/GHÉP\\s*:/i.test(txt);` +
+          `var rawUrl=c.rawPhotoUrl||c.photoUrl||c.anhGhep;` +
 
-          // --- MÀN 2: Phủ khung "ẢNH MẪU EXCEL" bằng lưới banhMau ---
+          // --- MÀN 2: Phủ khung "ẢNH MẪU EXCEL" bằng ẢNH THẬT RÕ NÉT (không pixel) ---
           `var ex=document.getElementById("__excelPreview");` +
-          `var bm=c.banhMau;` +
-          `if(isM2&&Array.isArray(bm)&&bm.length){` +
+          `if(isM2&&rawUrl){` +
           `if(!ex){` +
-          `var rows=bm.length,cols=(bm[0]||"").length||14,s=12;` +
-          `ex=document.createElement("canvas");ex.id="__excelPreview";` +
-          `ex.width=cols*s;ex.height=rows*s;` +
-          `ex.style.cssText="position:absolute;left:30.88%;top:33.33%;width:15.03%;height:21.16%;pointer-events:none;z-index:15;image-rendering:pixelated;border:2px solid #5a3820;box-sizing:border-box;background:#fff6ea;";` +
-          `var ctx=ex.getContext("2d");` +
-          `ctx.fillStyle="#fff6ea";ctx.fillRect(0,0,ex.width,ex.height);` +
-          `for(var y=0;y<rows;y++){var row=bm[y]||"";for(var x=0;x<cols;x++){var ch=row[x];ctx.fillStyle=PAL[ch]||"#d7b999";ctx.fillRect(x*s,y*s,s,s);ctx.strokeStyle="rgba(90,56,32,0.22)";ctx.lineWidth=1;ctx.strokeRect(x*s+0.5,y*s+0.5,s-1,s-1);}}` +
+          `ex=document.createElement("img");ex.id="__excelPreview";ex.src=rawUrl;` +
+          `ex.style.cssText="position:absolute;left:30.88%;top:33.33%;width:15.03%;height:21.16%;object-fit:cover;pointer-events:none;z-index:15;image-rendering:auto;border:2px solid #5a3820;box-sizing:border-box;background:#fff;";` +
           `st.appendChild(ex);}` +
           `ex.style.display="block";` +
           `}else if(ex){ex.style.display="none";}` +
 
-          // --- MÀN 6: Phủ khung "ẢNH MẪU" + thay nền 16 mảnh ghép .piece ---
-          `var pxUrl=c.anhGhep||c.photoPixelUrl||c.photoUrl;` +
+          // --- MÀN 6: Phủ khung "ẢNH MẪU" bằng ẢNH THẬT RÕ NÉT + vá lại 16 mảnh ghép ---
           `var m6=document.getElementById("__m6Preview");` +
-          `if(isM6&&pxUrl){` +
+          `if(isM6&&rawUrl){` +
           `if(!m6){` +
-          `m6=document.createElement("img");m6.id="__m6Preview";m6.src=pxUrl;` +
-          `m6.style.cssText="position:absolute;left:18.53%;top:34.92%;width:13.69%;height:19.44%;object-fit:cover;pointer-events:none;z-index:15;image-rendering:pixelated;border:2px solid #5a3820;box-sizing:border-box;";` +
+          `m6=document.createElement("img");m6.id="__m6Preview";m6.src=rawUrl;` +
+          `m6.style.cssText="position:absolute;left:18.53%;top:34.92%;width:13.69%;height:19.44%;object-fit:cover;pointer-events:none;z-index:15;image-rendering:auto;border:2px solid #5a3820;box-sizing:border-box;background:#fff;";` +
           `st.appendChild(m6);}` +
           `m6.style.display="block";` +
           `var pieces=document.querySelectorAll(".piece");` +
-          `pieces.forEach(function(pc){if(pc.dataset.patched!=="1"){pc.dataset.patched="1";pc.style.backgroundImage='url("'+pxUrl+'")';pc.style.backgroundSize="400% 400%";pc.style.imageRendering="pixelated";}});` +
+          `for(var i=0;i<pieces.length;i++){if(pieces[i].dataset.patched!=="1"){fixPieceBg(pieces[i],rawUrl);}}` +
           `}else if(m6){m6.style.display="none";}` +
           `}` +
 
