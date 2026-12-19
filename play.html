@@ -220,29 +220,9 @@
         var ex = document.getElementById("__excelPreview");
         if (!show) { if (ex) ex.style.display = "none"; return; }
         if (!ex) {
-          var rows = c.banhMau;
-          if (Array.isArray(rows) && rows.length) {
-            var S = 24, n = rows.length, cols = rows[0].length;
-            ex = document.createElement("canvas");
-            ex.width = cols * S;
-            ex.height = n * S;
-            var ctx = ex.getContext("2d");
-            ctx.fillStyle = "#d9a04e";
-            ctx.fillRect(0, 0, ex.width, ex.height);
-            for (var y = 0; y < n; y++) {
-              for (var x = 0; x < cols; x++) {
-                var k = rows[y].charAt(x);
-                if (!PAL[k]) continue;
-                ctx.fillStyle = "rgb(" + PAL[k].join(",") + ")";
-                ctx.beginPath();
-                ctx.arc((x + 0.5) * S, (y + 0.5) * S, S * 0.43, 0, Math.PI * 2);
-                ctx.fill();
-              }
-            }
-          } else if (rawUrl) {
-            ex = document.createElement("img");
-            ex.src = rawUrl;
-          } else return;
+          if (!rawUrl) return;
+          ex = document.createElement("img");
+          ex.src = rawUrl;
           ex.id = "__excelPreview";
           ex.style.cssText = "position:absolute;left:30.88%;top:33.33%;width:15.03%;height:21.16%;object-fit:cover;pointer-events:none;z-index:15;border:2px solid #5a3820;box-sizing:border-box;background:#d9a04e;";
           st.appendChild(ex);
@@ -253,6 +233,7 @@
       /* ---- Phần GHÉP ẢNH: giữ nguyên cách game cắt mảnh, chỉ thay ảnh ---- */
       function patchPieces() {
         var pieces = document.querySelectorAll(".piece");
+        var todo = [];
         for (var i = 0; i < pieces.length; i++) {
           var pc = pieces[i];
           var url = 'url("' + rawUrl + '")';
@@ -265,27 +246,66 @@
             continue;
           }
 
+          todo.push({ el: pc, i: i });
+        }
+        if (!todo.length) return;
+
+        // 1) đọc ô (cột, hàng) đúng của mỗi mảnh từ cách game đã cắt ảnh
+        function cellFromGame(pc) {
           var cs = getComputedStyle(pc);
-          var hasBg = cs.backgroundImage && cs.backgroundImage !== "none";
-          var size, pos;
-          if (hasBg) {
-            // dùng đúng kích thước + vị trí cắt mà game đã tính cho mảnh này
-            size = cs.backgroundSize;
-            pos = cs.backgroundPosition;
-          } else {
-            // dự phòng nếu game không dùng background cho mảnh
-            var d = pc.dataset;
-            var raw = d.correct != null ? d.correct : (d.idx != null ? d.idx : (d.index != null ? d.index : i));
-            var idx = parseInt(raw, 10);
-            if (isNaN(idx)) idx = i;
-            size = "400% 400%";
-            pos = ((idx % 4) * 33.3333) + "% " + (Math.floor(idx / 4) % 4 * 33.3333) + "%";
+          if (!cs.backgroundImage || cs.backgroundImage === "none") return null;
+          var pw = pc.offsetWidth, ph = pc.offsetHeight;
+          var pp = cs.backgroundPosition.split(" ");
+          if (pp.length < 2) return null;
+          function axis(v, piece) {
+            var n = parseFloat(v);
+            if (isNaN(n)) return NaN;
+            if (v.indexOf("%") > -1) return Math.round(n / (100 / 3));
+            return piece ? Math.round(-n / piece) : NaN;
           }
-          pc.style.setProperty("background-image", url, "important");
-          pc.style.setProperty("background-size", size, "important");
-          pc.style.setProperty("background-position", pos, "important");
-          pc.style.setProperty("background-repeat", "no-repeat", "important");
-          pc.dataset.patched = "1";
+          var col = axis(pp[0], pw), row = axis(pp[1], ph);
+          if (isNaN(col) || isNaN(row) || col < 0 || col > 3 || row < 0 || row > 3) return null;
+          return { col: col, row: row };
+        }
+        function cellFromData(pc, i) {
+          var d = pc.dataset;
+          var raw = d.correct != null ? d.correct : (d.idx != null ? d.idx : (d.index != null ? d.index : null));
+          var idx = parseInt(raw, 10);
+          if (isNaN(idx) || idx < 0 || idx > 15) return null;
+          return { col: idx % 4, row: Math.floor(idx / 4) };
+        }
+        function unique(cells) {
+          var seen = {};
+          for (var k = 0; k < cells.length; k++) {
+            if (!cells[k]) return false;
+            var key = cells[k].col + "," + cells[k].row;
+            if (seen[key]) return false;
+            seen[key] = 1;
+          }
+          return true;
+        }
+
+        var cells = todo.map(function (t) { return cellFromGame(t.el); });
+        var full = todo.length === 16;
+        if (full && !unique(cells)) {
+          var alt = todo.map(function (t) { return cellFromData(t.el, t.i); });
+          if (unique(alt)) cells = alt;
+          else {
+            window.__puzzleTry = (window.__puzzleTry || 0) + 1;
+            if (window.__puzzleTry < 10) return; // chờ game vẽ xong mảnh
+            cells = todo.map(function (t) { return { col: t.i % 4, row: Math.floor(t.i / 4) % 4 }; });
+          }
+        }
+
+        // 2) tự đặt lại ảnh: mỗi mảnh = 1/4 ảnh (không bị phóng to)
+        for (var j = 0; j < todo.length; j++) {
+          var cell = cells[j] || cellFromData(todo[j].el, todo[j].i) || { col: todo[j].i % 4, row: Math.floor(todo[j].i / 4) % 4 };
+          var el = todo[j].el;
+          el.style.setProperty("background-image", 'url("' + rawUrl + '")', "important");
+          el.style.setProperty("background-size", "400% 400%", "important");
+          el.style.setProperty("background-position", (cell.col * 33.3333) + "% " + (cell.row * 33.3333) + "%", "important");
+          el.style.setProperty("background-repeat", "no-repeat", "important");
+          el.dataset.patched = "1";
         }
       }
 
