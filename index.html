@@ -306,6 +306,17 @@
       </section>
 
     </main>
+
+    <!-- Liên hệ hỗ trợ -->
+    <div class="relative z-10 px-page-margin">
+      <div class="pixel-panel bg-winter-surface/85 p-gutter-md flex flex-col items-center gap-gutter-xs text-center">
+        <span class="font-body text-body-md text-frost-muted">Gặp lỗi hoặc cần hỗ trợ? Liên hệ Hậu:</span>
+        <div class="flex items-center justify-center gap-gutter-md flex-wrap">
+          <a href="tel:0975620038" class="font-mono text-title-md text-star-gold underline">0975 620 038</a>
+          <a href="https://zalo.me/0975620038" target="_blank" rel="noopener" class="font-body text-label-lg text-star-gold underline">Nhắn Zalo</a>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- Modal chọn 2 bản demo thật -->
@@ -1671,5 +1682,20 @@
       })();
     })();
   </script>
+
+  <!-- Nút nổi: cần hỗ trợ (hiện ở mọi màn) -->
+  <div class="fixed bottom-24 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-40 px-3 flex justify-end pointer-events-none">
+    <div class="pointer-events-auto flex flex-col items-end gap-2">
+      <div id="help-pop" hidden class="pixel-panel-gold bg-winter-surface p-gutter-md text-right font-body text-body-md text-frost-muted">
+        Gặp lỗi? Liên hệ Hậu:<br>
+        <a href="tel:0975620038" class="font-mono text-star-gold underline">0975 620 038</a>
+        · <a href="https://zalo.me/0975620038" target="_blank" rel="noopener" class="text-star-gold underline">Nhắn Zalo</a>
+      </div>
+      <button type="button" onclick="var p=document.getElementById('help-pop');p.hidden=!p.hidden" class="pixel-badge inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs bg-winter-surface/95 text-star-gold font-body text-label-md">
+        <span class="material-symbols-outlined text-label-md" aria-hidden="true">support_agent</span>
+        Cần hỗ trợ?
+      </button>
+    </div>
+  </div>
 </body>
 </html>
