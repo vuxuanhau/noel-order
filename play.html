@@ -230,54 +230,27 @@
         ex.style.display = "block";
       }
 
-      /* ---- Phần GHÉP ẢNH: để game tự cắt & chấm điểm, chỉ tráo ảnh mặc định bằng ảnh khách ---- */
-      var photoImg = null, photoReady = false;
-      if (rawUrl) {
-        photoImg = new Image();
-        photoImg.onload = function () { photoReady = true; };
-        photoImg.src = rawUrl;
-      }
-      var skinCache = {}; // url ảnh mặc định của game -> ảnh khách cùng kích thước
-
-      function skinFor(defUrl) {
-        var v = skinCache[defUrl];
-        if (v === "loading" || v === "fail") return null;
-        if (v) return v;
-        if (!photoReady) return null;
-        skinCache[defUrl] = "loading";
-        var im = new Image();
-        im.onload = function () {
-          try {
-            var W = im.naturalWidth, H = im.naturalHeight;
-            var cv = document.createElement("canvas");
-            cv.width = W; cv.height = H;
-            var ctx = cv.getContext("2d");
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = "high";
-            var pw = photoImg.naturalWidth, ph = photoImg.naturalHeight;
-            var sc = Math.max(W / pw, H / ph);
-            var sw = W / sc, sh = H / sc;
-            ctx.drawImage(photoImg, (pw - sw) / 2, (ph - sh) / 2, sw, sh, 0, 0, W, H);
-            skinCache[defUrl] = cv.toDataURL("image/jpeg", 0.92);
-          } catch (e) { skinCache[defUrl] = "fail"; }
-        };
-        im.onerror = function () { skinCache[defUrl] = "fail"; };
-        im.src = defUrl;
-        return null;
-      }
-
+      /* ---- Phần GHÉP ẢNH: mảnh của game cắt từ khung ảnh mẫu (249,264,184x147) trên tranh nền.
+         Ta giữ nguyên id mảnh (đọc từ vị trí cắt của game) và cắt từ ảnh khách thay vì tranh nền ---- */
       function patchPieces() {
+        if (!rawUrl) return;
         var pieces = document.querySelectorAll(".piece");
         for (var i = 0; i < pieces.length; i++) {
           var pc = pieces[i];
-          // đã là ảnh của khách và game chưa ghi đè lại -> bỏ qua
-          if (pc.dataset.patched === "1" && pc.style.getPropertyPriority("background-image") === "important") continue;
-          var bg = getComputedStyle(pc).backgroundImage || "";
-          var m = bg.match(/url\(\s*["']?([^"')]+)["']?\s*\)/);
-          if (!m) continue;
-          var skin = skinFor(m[1]);
-          if (!skin) continue;
-          pc.style.setProperty("background-image", 'url("' + skin + '")', "important");
+          if (pc.dataset.patched === "1") continue;
+          var W = parseFloat(pc.style.width) || pc.offsetWidth || 64;
+          var H = parseFloat(pc.style.height) || pc.offsetHeight || 52;
+          var pp = (pc.style.backgroundPosition || "").match(/(-?[\d.]+)px\s+(-?[\d.]+)px/);
+          if (!pp) continue; // game chưa đặt xong vị trí cắt, đợi lần sau
+          var sx = 4 * W / 184, sy = 4 * H / 147;
+          var cx = -parseFloat(pp[1]) - 249 * sx;
+          var cy = -parseFloat(pp[2]) - 264 * sy;
+          var col = Math.round(cx / W), row = Math.round(cy / H);
+          if (isNaN(col) || isNaN(row) || col < 0 || col > 3 || row < 0 || row > 3) continue;
+          pc.style.setProperty("background-image", 'url("' + rawUrl + '")', "important");
+          pc.style.setProperty("background-size", (4 * W) + "px " + (4 * H) + "px", "important");
+          pc.style.setProperty("background-position", (-col * W) + "px " + (-row * H) + "px", "important");
+          pc.style.setProperty("background-repeat", "no-repeat", "important");
           pc.dataset.patched = "1";
         }
       }
